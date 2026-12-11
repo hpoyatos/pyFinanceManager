@@ -24,7 +24,7 @@ def index():
             
     contas = Conta.query.all()
     categorias = Categoria.query.all()
-    estabelecimentos = Estabelecimento.query.all()
+    estabelecimentos = Estabelecimento.query.order_by(Estabelecimento.nome).all()
     
     return render_template('transactions/index.html', 
                            transacoes_pagination=transacoes_pagination, 
@@ -190,7 +190,7 @@ def edit(id):
         
     contas = Conta.query.all()
     categorias = Categoria.query.all()
-    estabelecimentos = Estabelecimento.query.all()
+    estabelecimentos = Estabelecimento.query.order_by(Estabelecimento.nome).all()
     return render_template('transactions/edit.html', t=transacao, contas=contas, categorias=categorias, estabelecimentos=estabelecimentos, next_url=next_url)
 
 from flask import jsonify

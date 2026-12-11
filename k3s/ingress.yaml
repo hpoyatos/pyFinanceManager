@@ -8,10 +8,10 @@ spec:
   ingressClassName: traefik
   tls:
   - hosts:
-    - pyfinancemanager.lothlorien.local
-    secretName: lothlorien-tls
+    - pyfinancemanager.rivendell.local
+    secretName: rivendell-tls
   rules:
-  - host: pyfinancemanager.lothlorien.local
+  - host: pyfinancemanager.rivendell.local
     http:
       paths:
       - path: /
