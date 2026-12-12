@@ -123,19 +123,8 @@ def annual_categories():
     ).all()
 
     series_map = {}
-    for t in transacoes:
-        cat = t.categoria or (t.estabelecimento.categoria if t.estabelecimento else None)
-        if cat:
-            key = f"cat_{cat.id}"
-            nome = cat.nome
-            tipo = cat.tipo
-            cor = cat.cor or '#95a5a6'
-        else:
-            key = f"sem_cat_{t.tipo}"
-            nome = f"Sem Categoria ({'Despesa' if t.tipo == 'despesa' else 'Receita'})"
-            tipo = t.tipo
-            cor = '#e74c3c' if t.tipo == 'despesa' else '#2ecc71'
 
+    def add_to_series(key, nome, tipo, cor, month_idx, val):
         if key not in series_map:
             series_map[key] = {
                 'nome': nome,
@@ -143,7 +132,24 @@ def annual_categories():
                 'cor': cor,
                 'valores': [0.0] * 12
             }
-        series_map[key]['valores'][t.data.month - 1] += float(t.valor)
+        series_map[key]['valores'][month_idx] += val
+
+    for t in transacoes:
+        cat = t.categoria or (t.estabelecimento.categoria if t.estabelecimento else None)
+        val = float(t.valor)
+        month_idx = t.data.month - 1
+        if cat:
+            curr = cat
+            visited = set()
+            while curr and curr.id not in visited:
+                visited.add(curr.id)
+                add_to_series(f"cat_{curr.id}", curr.nome, curr.tipo, curr.cor or '#95a5a6', month_idx, val)
+                curr = curr.parent
+        else:
+            key = f"sem_cat_{t.tipo}"
+            nome = f"Sem Categoria ({'Despesa' if t.tipo == 'despesa' else 'Receita'})"
+            cor = '#e74c3c' if t.tipo == 'despesa' else '#2ecc71'
+            add_to_series(key, nome, t.tipo, cor, month_idx, val)
 
     series = sorted(series_map.values(), key=lambda s: (s['tipo'], s['nome']))
     meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
