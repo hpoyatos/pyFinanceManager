@@ -191,7 +191,13 @@
                             {% endif %}
                         </td>
                         <td>
-                            {% if t.categoria %}
+                            {% if t.splits %}
+                                {% for sp in t.splits %}
+                                <span class="badge" style="background:{{ sp.categoria.cor }}; color:#fff; font-size:0.75rem; display:inline-block; margin:1px;">
+                                    <i class="{{ sp.categoria.icone }}"></i> {{ sp.categoria.nome }} ({{ sp.valor | currency }})
+                                </span>
+                                {% endfor %}
+                            {% elif t.categoria %}
                             <span class="badge" style="background:{{ t.categoria.cor }}; color:#fff; font-size:0.8rem;">
                                 <i class="{{ t.categoria.icone }}"></i> {{ t.categoria.nome }}
                             </span>

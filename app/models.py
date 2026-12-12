@@ -79,6 +79,16 @@ class Transacao(db.Model):
     estabelecimento = db.relationship('Estabelecimento', backref='transacoes', lazy=True)
     categoria = db.relationship('Categoria', backref='transacoes', lazy=True)
     transferencia_vinculada = db.relationship('Transacao', remote_side=[id], uselist=False, post_update=True)
+    splits = db.relationship('TransacaoSplit', backref='transacao', cascade='all, delete-orphan', lazy=True)
+
+class TransacaoSplit(db.Model):
+    __tablename__ = 'transacoes_splits'
+    id = db.Column(db.Integer, primary_key=True)
+    transacao_id = db.Column(db.Integer, db.ForeignKey('transacoes.id', ondelete='CASCADE'), nullable=False)
+    categoria_id = db.Column(db.Integer, db.ForeignKey('categorias.id'), nullable=False)
+    valor = db.Column(db.Float, nullable=False)
+
+    categoria = db.relationship('Categoria', lazy=True)
 
 class TransacaoAnexo(db.Model):
     __tablename__ = 'transacoes_anexos'

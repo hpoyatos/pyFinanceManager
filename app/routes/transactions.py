@@ -2,7 +2,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash,
 from werkzeug.utils import secure_filename
 from io import BytesIO
 from app import db
-from app.models import Transacao, Conta, Categoria, Estabelecimento, TransacaoAnexo
+from app.models import Transacao, Conta, Categoria, Estabelecimento, TransacaoAnexo, TransacaoSplit
 from app.utils.document_parser import identify_document
 from datetime import datetime, timedelta
 import re
@@ -209,6 +209,25 @@ def edit(id):
         transacao.fatura_periodo = request.form.get('fatura_periodo') or None
         transacao.observacoes = request.form.get('observacoes')
         transacao.parcela = parcela
+
+        # Processar Splits de Categoria
+        split_cats = request.form.getlist('split_categoria_id')
+        split_vals = request.form.getlist('split_valor')
+        split_pairs = []
+        for cid, sval in zip(split_cats, split_vals):
+            if cid and sval:
+                split_pairs.append((int(cid), float(sval)))
+
+        if split_pairs:
+            total_splits = sum(v for _, v in split_pairs)
+            if abs(total_splits - float(transacao.valor)) >= 0.01:
+                flash(f'A soma dos splits (R$ {total_splits:.2f}) deve ser igual ao valor da transação (R$ {float(transacao.valor):.2f}).', 'danger')
+                return redirect(url_for('transactions.edit', id=transacao.id, next=next_url))
+            transacao.splits.clear()
+            for cid, sval in split_pairs:
+                transacao.splits.append(TransacaoSplit(categoria_id=cid, valor=sval))
+        else:
+            transacao.splits.clear()
 
         # Vínculo de transferência entre contas
         link_msg = None

@@ -138,9 +138,19 @@ def annual_categories():
         series_map[key]['valores'][month_idx] += val
 
     for t in transacoes:
+        month_idx = t.data.month - 1
+        if t.splits:
+            for sp in t.splits:
+                curr = sp.categoria
+                visited = set()
+                while curr and curr.id not in visited:
+                    visited.add(curr.id)
+                    add_to_series(f"cat_{curr.id}", curr.nome, curr.tipo, curr.cor or '#95a5a6', month_idx, float(sp.valor))
+                    curr = curr.parent
+            continue
+
         cat = t.categoria or (t.estabelecimento.categoria if t.estabelecimento else None)
         val = float(t.valor)
-        month_idx = t.data.month - 1
         if cat:
             curr = cat
             visited = set()

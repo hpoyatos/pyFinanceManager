@@ -72,6 +72,29 @@
             </label>
         </div>
         <div class="form-group">
+            <label style="display:flex; justify-content:space-between; align-items:center;">
+                <span>Dividir em Categorias (Split)</span>
+                <button type="button" onclick="addSplitRow()" class="btn btn-primary" style="padding: 4px 10px; font-size: 0.8rem;">
+                    <i class="fa-solid fa-plus"></i> Adicionar Split
+                </button>
+            </label>
+            <div id="splits-container" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+                {% for sp in t.splits %}
+                <div class="split-row" style="display:flex; gap:10px; align-items:center;">
+                    <select name="split_categoria_id" class="form-control" style="flex:2;" required>
+                        <option value="">Selecione a categoria...</option>
+                        {% for cat in categorias %}
+                        <option value="{{ cat.id }}" {% if cat.id == sp.categoria_id %}selected{% endif %}>{{ cat.nome }} ({{ cat.tipo }})</option>
+                        {% endfor %}
+                    </select>
+                    <input type="number" step="0.01" name="split_valor" class="form-control split-val" style="flex:1;" value="{{ sp.valor }}" placeholder="Valor" oninput="updateSplitTotal()" required>
+                    <button type="button" onclick="this.parentElement.remove(); updateSplitTotal();" class="btn btn-danger" style="padding: 6px 10px;"><i class="fa-solid fa-trash"></i></button>
+                </div>
+                {% endfor %}
+            </div>
+            <small id="split-summary" style="display:none; margin-top:6px; font-weight:bold;"></small>
+        </div>
+        <div class="form-group">
             <label>Descrição Curta</label>
             <input type="text" name="descricao" class="form-control" value="{{ t.descricao or '' }}">
         </div>
@@ -176,6 +199,44 @@ function toggleTransferAccount() {
         grp.style.display = 'none';
     }
 }
-document.addEventListener('DOMContentLoaded', toggleTransferAccount);
+document.addEventListener('DOMContentLoaded', function() {
+    toggleTransferAccount();
+    updateSplitTotal();
+});
+
+function addSplitRow() {
+    const container = document.getElementById('splits-container');
+    const row = document.createElement('div');
+    row.className = 'split-row';
+    row.style.cssText = 'display:flex; gap:10px; align-items:center;';
+    row.innerHTML = `
+        <select name="split_categoria_id" class="form-control" style="flex:2;" required>
+            <option value="">Selecione a categoria...</option>
+            {% for cat in categorias %}
+            <option value="{{ cat.id }}">{{ cat.nome }} ({{ cat.tipo }})</option>
+            {% endfor %}
+        </select>
+        <input type="number" step="0.01" name="split_valor" class="form-control split-val" style="flex:1;" placeholder="Valor" oninput="updateSplitTotal()" required>
+        <button type="button" onclick="this.parentElement.remove(); updateSplitTotal();" class="btn btn-danger" style="padding: 6px 10px;"><i class="fa-solid fa-trash"></i></button>
+    `;
+    container.appendChild(row);
+    updateSplitTotal();
+}
+
+function updateSplitTotal() {
+    const inputs = document.querySelectorAll('.split-val');
+    const summary = document.getElementById('split-summary');
+    if (inputs.length === 0) {
+        summary.style.display = 'none';
+        return;
+    }
+    let sum = 0;
+    inputs.forEach(inp => { sum += parseFloat(inp.value) || 0; });
+    const txVal = parseFloat(document.querySelector('input[name="valor"]').value) || 0;
+    const diff = Math.abs(sum - txVal);
+    summary.style.display = 'block';
+    summary.style.color = diff < 0.01 ? '#2ecc71' : '#e74c3c';
+    summary.textContent = `Soma dos splits: R$ ${sum.toFixed(2)} / Total da transação: R$ ${txVal.toFixed(2)}`;
+}
 </script>
 {% endblock %}
