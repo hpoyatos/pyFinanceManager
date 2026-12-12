@@ -195,7 +195,7 @@
                             <span class="badge" style="background:{{ t.estabelecimento.categoria.cor }}AA; color:#fff; font-size:0.8rem;" title="Herdada do Estabelecimento">
                                 <i class="{{ t.estabelecimento.categoria.icone }}"></i> {{ t.estabelecimento.categoria.nome }}
                             </span>
-                            {% else %}
+                            {% elif not t.transferencia_vinculada %}
                             -
                             {% endif %}
                             {% if t.transferencia_vinculada %}
