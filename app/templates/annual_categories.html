@@ -45,9 +45,9 @@
             <input type="checkbox" id="toggle-values" onchange="toggleDataLabels(this.checked)">
             <span>Mostrar Valores</span>
         </label>
-        <label class="badge" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 0.85rem; background: rgba(155, 89, 182, 0.15); border: 1px solid #9b59b6; color: #9b59b6; user-select: none;">
-            <input type="checkbox" id="toggle-intervals" onchange="toggleIntervals(this.checked)">
-            <span>Mostrar Intervalos</span>
+        <label class="badge" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 0.85rem; background: rgba(46, 204, 113, 0.15); border: 1px solid #2ecc71; color: #2ecc71; user-select: none;">
+            <input type="checkbox" id="toggle-balances" checked onchange="toggleBalances(this.checked)">
+            <span>Mostrar Saldo +/-</span>
         </label>
     </div>
 </div>
@@ -96,7 +96,8 @@ const datasets = seriesData.map(s => ({
     fill: false
 }));
 
-let showIntervals = false;
+let showBalances = true;
+let showValues = false;
 
 const ctx = document.getElementById('annualChart').getContext('2d');
 const annualChart = new Chart(ctx, {
@@ -117,7 +118,14 @@ const annualChart = new Chart(ctx, {
                 display: false
             },
             datalabels: {
-                display: false,
+                display: function(context) {
+                    if (showValues) {
+                        return (context.dataset.data[context.dataIndex] || 0) !== 0;
+                    }
+                    return showBalances &&
+                        context.dataset.orcado &&
+                        (context.dataset.data[context.dataIndex] || 0) > 0;
+                },
                 align: 'top',
                 anchor: 'end',
                 offset: 4,
@@ -128,20 +136,37 @@ const annualChart = new Chart(ctx, {
                 color: function(context) {
                     return context.dataset.borderColor;
                 },
-                formatter: function(value) {
+                formatter: function(value, context) {
                     if (!value) return '';
-                    return 'R$ ' + value.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+                    if (showValues) {
+                        return 'R$ ' + value.toLocaleString('pt-BR', {
+                            minimumFractionDigits: 0,
+                            maximumFractionDigits: 0
+                        });
+                    }
+                    if (!context.dataset.orcado) return '';
+
+                    const realizado = annualChart.data.datasets.find(dataset =>
+                        dataset.categoriaId === context.dataset.categoriaId &&
+                        dataset.orcado === false
+                    );
+                    const valorRealizado = realizado
+                        ? (realizado.data[context.dataIndex] || 0)
+                        : 0;
+                    const saldo = value - valorRealizado;
+                    const sinal = saldo >= 0 ? '+' : '-';
+                    const valor = Math.abs(saldo).toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                    return sinal + 'R$ ' + valor;
                 }
             },
             tooltip: {
                 callbacks: {
                     label: function(context) {
                         const val = context.parsed.y || 0;
-                        const base = context.dataset.label + ': R$ ' + val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                        if (showIntervals && context.dataset.orcado && context.dataset.intervalos && context.dataset.intervalos.length) {
-                            return [base, 'Intervalo: ' + context.dataset.intervalos.join(', ')];
-                        }
-                        return base;
+                        return context.dataset.label + ': R$ ' + val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     }
                 }
             }
@@ -205,12 +230,12 @@ function showBudgetComparison() {
 }
 
 function toggleDataLabels(show) {
-    annualChart.options.plugins.datalabels.display = show;
+    showValues = show;
     annualChart.update();
 }
 
-function toggleIntervals(show) {
-    showIntervals = show;
+function toggleBalances(show) {
+    showBalances = show;
     annualChart.update();
 }
 </script>
