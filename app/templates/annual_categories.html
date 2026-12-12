@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Evolução Anual por Categoria | pyFinanceManager{% endblock %}
+{% block page_title %}Evolução Anual por Categoria ({{ ano }}){% endblock %}
+
+{% block content %}
+<div class="glass-card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+    <div style="display: flex; align-items: center; gap: 10px;">
+        {% if (ano - 1) in anos_disponiveis %}
+        <a href="{{ url_for('main.annual_categories', ano=ano-1) }}" class="btn btn-primary" style="padding: 6px 12px;">
+            <i class="fa-solid fa-chevron-left"></i> {{ ano - 1 }}
+        </a>
+        {% else %}
+        <button class="btn" disabled style="padding: 6px 12px; opacity: 0.4; cursor: not-allowed;">
+            <i class="fa-solid fa-chevron-left"></i> {{ ano - 1 }}
+        </button>
+        {% endif %}
+
+        <select class="form-control" style="width: auto; font-weight: bold;" onchange="window.location.href='{{ url_for('main.annual_categories') }}?ano=' + this.value">
+            {% for a in anos_disponiveis %}
+            <option value="{{ a }}" {% if a == ano %}selected{% endif %}>{{ a }}</option>
+            {% endfor %}
+        </select>
+
+        {% if (ano + 1) in anos_disponiveis %}
+        <a href="{{ url_for('main.annual_categories', ano=ano+1) }}" class="btn btn-primary" style="padding: 6px 12px;">
+            {{ ano + 1 }} <i class="fa-solid fa-chevron-right"></i>
+        </a>
+        {% else %}
+        <button class="btn" disabled style="padding: 6px 12px; opacity: 0.4; cursor: not-allowed;">
+            {{ ano + 1 }} <i class="fa-solid fa-chevron-right"></i>
+        </button>
+        {% endif %}
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 0.85rem;" onclick="toggleAll(true)">Ligar Todas</button>
+        <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(255,255,255,0.1);" onclick="toggleAll(false)">Desligar Todas</button>
+        <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(231, 76, 60, 0.2); color: #e74c3c;" onclick="filterByType('despesa')">Apenas Despesas</button>
+        <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(46, 204, 113, 0.2); color: #2ecc71;" onclick="filterByType('receita')">Apenas Receitas</button>
+    </div>
+</div>
+
+<div class="glass-card" style="margin-bottom: 20px;">
+    <div style="display: flex; flex-wrap: wrap; gap: 8px;" id="category-toggles">
+        {% for s in series %}
+        <label class="badge" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: {{ s.cor }}22; border: 1px solid {{ s.cor }}; color: inherit; user-select: none;">
+            <input type="checkbox" class="cat-toggle" data-index="{{ loop.index0 }}" data-tipo="{{ s.tipo }}" checked onchange="toggleDataset({{ loop.index0 }}, this.checked)">
+            <span style="width: 10px; height: 10px; border-radius: 50%; background: {{ s.cor }}; display: inline-block;"></span>
+            <span>{{ s.nome }}</span>
+            <small style="opacity: 0.7;">({{ 'D' if s.tipo == 'despesa' else 'R' }})</small>
+        </label>
+        {% endfor %}
+        {% if not series %}
+        <p style="margin: 0; opacity: 0.7;">Nenhum lançamento de receita ou despesa encontrado para {{ ano }}.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="glass-card">
+    <div style="position: relative; height: 480px; width: 100%;">
+        <canvas id="annualChart"></canvas>
+    </div>
+</div>
+
+<script>
+const meses = {{ meses | tojson }};
+const seriesData = {{ series | tojson }};
+
+const datasets = seriesData.map(s => ({
+    label: s.nome + (s.tipo === 'despesa' ? ' (Despesa)' : ' (Receita)'),
+    data: s.valores,
+    borderColor: s.cor,
+    backgroundColor: s.cor + '33',
+    borderWidth: 2,
+    tension: 0.25,
+    pointRadius: 4,
+    pointHoverRadius: 6,
+    fill: false
+}));
+
+const ctx = document.getElementById('annualChart').getContext('2d');
+const annualChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: meses,
+        datasets: datasets
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+            mode: 'index',
+            intersect: false
+        },
+        plugins: {
+            legend: {
+                display: false
+            },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        const val = context.parsed.y || 0;
+                        return context.dataset.label + ': R$ ' + val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    }
+                }
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return 'R$ ' + value.toLocaleString('pt-BR');
+                    }
+                }
+            }
+        }
+    }
+});
+
+function toggleDataset(index, visible) {
+    annualChart.setDatasetVisibility(index, visible);
+    annualChart.update();
+}
+
+function toggleAll(state) {
+    document.querySelectorAll('.cat-toggle').forEach(cb => {
+        cb.checked = state;
+        const idx = parseInt(cb.dataset.index);
+        annualChart.setDatasetVisibility(idx, state);
+    });
+    annualChart.update();
+}
+
+function filterByType(tipo) {
+    document.querySelectorAll('.cat-toggle').forEach(cb => {
+        const match = cb.dataset.tipo === tipo;
+        cb.checked = match;
+        const idx = parseInt(cb.dataset.index);
+        annualChart.setDatasetVisibility(idx, match);
+    });
+    annualChart.update();
+}
+</script>
+{% endblock %}

@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template
+from flask import Blueprint, render_template, request
 from app import db
 from app.models import Transacao, Orcamento, Categoria, Conta, Estabelecimento
 from sqlalchemy import func
@@ -108,3 +108,50 @@ def index(periodo=None):
                            next_periodo=next_periodo,
                            periodo=periodo,
                            cat_ids=cat_ids)
+
+@bp.route('/dashboard/anual')
+def annual_categories():
+    ano_atual = datetime.now().year
+    ano = request.args.get('ano', type=int) or ano_atual
+
+    anos_db = db.session.query(func.extract('year', Transacao.data)).distinct().all()
+    anos_disponiveis = sorted({int(a[0]) for a in anos_db if a[0] is not None} | {ano_atual})
+
+    transacoes = Transacao.query.filter(
+        func.extract('year', Transacao.data) == ano,
+        Transacao.tipo.in_(['despesa', 'receita'])
+    ).all()
+
+    series_map = {}
+    for t in transacoes:
+        cat = t.categoria or (t.estabelecimento.categoria if t.estabelecimento else None)
+        if cat:
+            key = f"cat_{cat.id}"
+            nome = cat.nome
+            tipo = cat.tipo
+            cor = cat.cor or '#95a5a6'
+        else:
+            key = f"sem_cat_{t.tipo}"
+            nome = f"Sem Categoria ({'Despesa' if t.tipo == 'despesa' else 'Receita'})"
+            tipo = t.tipo
+            cor = '#e74c3c' if t.tipo == 'despesa' else '#2ecc71'
+
+        if key not in series_map:
+            series_map[key] = {
+                'nome': nome,
+                'tipo': tipo,
+                'cor': cor,
+                'valores': [0.0] * 12
+            }
+        series_map[key]['valores'][t.data.month - 1] += float(t.valor)
+
+    series = sorted(series_map.values(), key=lambda s: (s['tipo'], s['nome']))
+    meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
+
+    return render_template(
+        'annual_categories.html',
+        ano=ano,
+        anos_disponiveis=anos_disponiveis,
+        meses=meses,
+        series=series
+    )

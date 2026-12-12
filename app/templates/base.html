@@ -22,6 +22,7 @@
             <nav class="sidebar-nav">
                 <ul>
                     <li><a href="{{ url_for('main.index') }}" class="active"><i class="fa-solid fa-chart-pie"></i> <span>Dashboard</span></a></li>
+                    <li><a href="{{ url_for('main.annual_categories') }}"><i class="fa-solid fa-chart-line"></i> <span>Evolução Anual</span></a></li>
                     <li><a href="{{ url_for('accounts.index') }}"><i class="fa-solid fa-building-columns"></i> <span>Contas</span></a></li>
                     <li><a href="{{ url_for('transactions.index') }}"><i class="fa-solid fa-money-bill-transfer"></i> <span>Lançamentos</span></a></li>
                     <li><a href="{{ url_for('transactions.faturas') }}"><i class="fa-solid fa-credit-card"></i> <span>Faturas de Cartão</span></a></li>
