@@ -52,7 +52,7 @@
             <input type="checkbox" class="cat-toggle" data-index="{{ loop.index0 }}" data-tipo="{{ s.tipo }}" checked onchange="toggleDataset({{ loop.index0 }}, this.checked)">
             <span style="width: 10px; height: 10px; border-radius: 50%; background: {{ s.cor }}; display: inline-block;"></span>
             <span>{{ s.nome }}</span>
-            <small style="opacity: 0.7;">({{ 'D' if s.tipo == 'despesa' else 'R' }})</small>
+            <small style="opacity: 0.7;">({{ 'Orçado' if s.orcado else ('D' if s.tipo == 'despesa' else 'R') }})</small>
         </label>
         {% endfor %}
         {% if not series %}
@@ -74,11 +74,12 @@ const meses = {{ meses | tojson }};
 const seriesData = {{ series | tojson }};
 
 const datasets = seriesData.map(s => ({
-    label: s.nome + (s.tipo === 'despesa' ? ' (Despesa)' : ' (Receita)'),
+    label: s.nome + (s.tipo === 'despesa' && !s.orcado ? ' (Despesa)' : '') + (s.tipo === 'receita' ? ' (Receita)' : ''),
     data: s.valores,
     borderColor: s.cor,
     backgroundColor: s.cor + '33',
     borderWidth: 2,
+    borderDash: s.orcado ? [8, 5] : [],
     tension: 0.25,
     pointRadius: 4,
     pointHoverRadius: 6,

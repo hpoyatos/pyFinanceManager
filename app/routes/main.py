@@ -124,13 +124,14 @@ def annual_categories():
 
     series_map = {}
 
-    def add_to_series(key, nome, tipo, cor, month_idx, val):
+    def add_to_series(key, nome, tipo, cor, month_idx, val, orcado=False):
         if key not in series_map:
             series_map[key] = {
                 'nome': nome,
                 'tipo': tipo,
                 'cor': cor,
-                'valores': [0.0] * 12
+                'valores': [0.0] * 12,
+                'orcado': orcado
             }
         series_map[key]['valores'][month_idx] += val
 
@@ -150,6 +151,24 @@ def annual_categories():
             nome = f"Sem Categoria ({'Despesa' if t.tipo == 'despesa' else 'Receita'})"
             cor = '#e74c3c' if t.tipo == 'despesa' else '#2ecc71'
             add_to_series(key, nome, t.tipo, cor, month_idx, val)
+
+    orcamentos = Orcamento.query.filter_by(ano=ano).all()
+    categorias_orcadas = {cat.id: cat for cat in Categoria.query.filter(
+        Categoria.id.in_([o.categoria_id for o in orcamentos if o.categoria_id])
+    ).all()}
+
+    for orcamento in orcamentos:
+        categoria = categorias_orcadas.get(orcamento.categoria_id)
+        if categoria:
+            add_to_series(
+                f"cat_orcada_{categoria.id}",
+                f"{categoria.nome} (Orçado)",
+                'despesa',
+                categoria.cor or '#95a5a6',
+                orcamento.mes - 1,
+                float(orcamento.valor_previsto),
+                orcado=True
+            )
 
     series = sorted(series_map.values(), key=lambda s: (s['tipo'], s['nome']))
     meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']

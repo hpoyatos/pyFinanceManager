@@ -1,16 +1,36 @@
 {% extends "base.html" %}
 
 {% block title %}Orçamento | pyFinanceManager{% endblock %}
-{% block page_title %}Orçamentos e Metas ({{ mes }}/{{ ano }}){% endblock %}
+{% block page_title %}Orçamentos e Metas ({{ "%02d"|format(mes) }}/{{ ano }}){% endblock %}
 
 {% block content %}
+<div class="glass-card" style="margin-bottom: 20px;">
+    <div style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
+    <form method="GET" action="{{ url_for('budget.index') }}" style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
+        <div class="form-group" style="margin: 0;">
+            <label>Mês</label>
+            <select name="mes" class="form-control">
+                {% for numero in range(1, 13) %}
+                <option value="{{ numero }}" {% if numero == mes %}selected{% endif %}>{{ "%02d"|format(numero) }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="margin: 0;">
+            <label>Ano</label>
+            <input type="number" min="2000" max="2100" name="ano" class="form-control" value="{{ ano }}">
+        </div>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Consultar</button>
+    </form>
+    <a href="{{ url_for('main.annual_categories', ano=ano) }}" class="btn" style="background: rgba(52, 152, 219, 0.15); color: #3498db;">
+        <i class="fa-solid fa-chart-line"></i> Evolução anual
+    </a>
+    </div>
+</div>
+
 <div class="dashboard-grid" style="grid-template-columns: 1fr 2fr;">
     <div class="glass-card">
-        <h3>Definir Orçamento Mensal</h3>
+        <h3>Definir Orçamento por Período</h3>
         <form action="{{ url_for('budget.add') }}" method="POST">
-            <input type="hidden" name="ano" value="{{ ano }}">
-            <input type="hidden" name="mes" value="{{ mes }}">
-            
             <div class="form-group">
                 <label>Categoria de Despesa</label>
                 <select name="categoria_id" class="form-control" required>
@@ -22,6 +42,37 @@
                     {% endfor %}
                 </select>
             </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="form-group">
+                    <label>Mês inicial</label>
+                    <select name="mes_inicial" class="form-control" required>
+                        {% for numero in range(1, 13) %}
+                        <option value="{{ numero }}" {% if numero == mes %}selected{% endif %}>{{ "%02d"|format(numero) }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Ano inicial</label>
+                    <input type="number" min="2000" max="2100" name="ano_inicial" class="form-control" value="{{ ano }}" required>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="form-group">
+                    <label>Mês final</label>
+                    <select name="mes_final" class="form-control" required>
+                        {% for numero in range(1, 13) %}
+                        <option value="{{ numero }}" {% if numero == mes %}selected{% endif %}>{{ "%02d"|format(numero) }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Ano final</label>
+                    <input type="number" min="2000" max="2100" name="ano_final" class="form-control" value="{{ ano }}" required>
+                </div>
+            </div>
+
             <div class="form-group">
                 <label>Valor Orçado (Meta Máxima R$)</label>
                 <input type="number" step="0.01" name="valor_previsto" class="form-control" required>
@@ -39,17 +90,27 @@
                     <tr>
                         <th>Categoria</th>
                         <th>Valor Orçado</th>
+                        <th>Realizado</th>
+                        <th>Saldo</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for o in orcamentos %}
+                    {% for item in orcamentos %}
+                    {% set o = item.orcamento %}
                     <tr>
                         <td>{{ o.categoria.nome }}</td>
                         <td>{{ o.valor_previsto | currency }}</td>
+                        <td>{{ item.realizado | currency }}</td>
+                        <td>
+                            <span class="badge" style="background: {{ 'rgba(46, 204, 113, 0.18)' if item.saldo >= 0 else 'rgba(231, 76, 60, 0.18)' }}; color: {{ '#2ecc71' if item.saldo >= 0 else '#e74c3c' }};">
+                                {{ item.saldo | currency }}
+                                {{ ' (positivo)' if item.saldo >= 0 else ' (negativo)' }}
+                            </span>
+                        </td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="2">Nenhum orçamento definido para este mês.</td>
+                        <td colspan="4">Nenhum orçamento definido para este mês.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
