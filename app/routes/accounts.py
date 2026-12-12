@@ -15,6 +15,8 @@ def add_conta():
     nome = request.form.get('nome')
     tipo = request.form.get('tipo')
     instituicao_id = request.form.get('instituicao_id')
+    agencia = request.form.get('agencia') or None
+    conta = request.form.get('conta') or None
     saldo_inicial = request.form.get('saldo_inicial', 0.0)
     
     if nome and tipo and instituicao_id:
@@ -22,6 +24,8 @@ def add_conta():
             nome=nome, 
             tipo=tipo, 
             instituicao_id=instituicao_id, 
+            agencia=agencia,
+            conta=conta,
             saldo_inicial=float(saldo_inicial) if saldo_inicial else 0.0
         )
         db.session.add(nova_conta)
@@ -54,6 +58,8 @@ def edit_conta(id):
         conta.nome = request.form.get('nome')
         conta.tipo = request.form.get('tipo')
         conta.instituicao_id = request.form.get('instituicao_id')
+        conta.agencia = request.form.get('agencia') or None
+        conta.conta = request.form.get('conta') or None
         conta.saldo_inicial = request.form.get('saldo_inicial', type=float, default=0.0)
         db.session.commit()
         flash('Conta editada com sucesso.', 'success')
