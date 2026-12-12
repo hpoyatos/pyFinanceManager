@@ -4,7 +4,8 @@ from io import BytesIO
 from app import db
 from app.models import Transacao, Conta, Categoria, Estabelecimento, TransacaoAnexo
 from app.utils.document_parser import identify_document
-from datetime import datetime
+from datetime import datetime, timedelta
+import re
 
 bp = Blueprint('transactions', __name__)
 
@@ -195,6 +196,8 @@ def edit(id):
     next_url = request.args.get('next') or request.form.get('next')
     
     if request.method == 'POST':
+        parcela = request.form.get('parcela') or None
+        gerar_parcelas = 'gerar_parcelas' in request.form
         transacao.conta_id = request.form.get('conta_id')
         transacao.tipo = request.form.get('tipo')
         transacao.data = datetime.strptime(request.form.get('data'), '%Y-%m-%d').date()
@@ -205,7 +208,7 @@ def edit(id):
         transacao.is_previsao = 'is_previsao' in request.form
         transacao.fatura_periodo = request.form.get('fatura_periodo') or None
         transacao.observacoes = request.form.get('observacoes')
-        transacao.parcela = request.form.get('parcela') or None
+        transacao.parcela = parcela
 
         # Vínculo de transferência entre contas
         link_msg = None
@@ -256,11 +259,67 @@ def edit(id):
                 )
                 db.session.add(novo_anexo)
                 
+        parcelas_msg = None
+        if gerar_parcelas:
+            match_parcela = re.fullmatch(r'(\d+)/(\d+)', parcela.strip()) if parcela else None
+            if transacao.tipo not in ('despesa', 'receita'):
+                parcelas_msg = ('Não foram criadas parcelas para uma transferência.', 'warning')
+            elif not match_parcela:
+                parcelas_msg = ('Transação atualizada. Para criar parcelas, informe a parcela no formato 1/3.', 'warning')
+            else:
+                parcela_atual, total_parcelas = map(int, match_parcela.groups())
+                if parcela_atual < 1 or total_parcelas < parcela_atual or total_parcelas > 120:
+                    parcelas_msg = ('Transação atualizada. A parcela deve estar no intervalo de 1 a 120, no formato 1/3.', 'warning')
+                elif parcela_atual == total_parcelas:
+                    parcelas_msg = ('Transação atualizada. Esta já é a última parcela.', 'info')
+                else:
+                    criadas = 0
+                    existentes = 0
+                    for numero_parcela in range(parcela_atual + 1, total_parcelas + 1):
+                        data_parcela = transacao.data + timedelta(days=30 * (numero_parcela - parcela_atual))
+                        parcela_nova = f'{numero_parcela}/{total_parcelas}'
+                        existe = Transacao.query.filter_by(
+                            conta_id=transacao.conta_id,
+                            tipo=transacao.tipo,
+                            data=data_parcela,
+                            valor=float(transacao.valor),
+                            descricao=transacao.descricao,
+                            estabelecimento_id=transacao.estabelecimento_id,
+                            categoria_id=transacao.categoria_id,
+                            parcela=parcela_nova
+                        ).first()
+                        if existe:
+                            existentes += 1
+                            continue
+
+                        db.session.add(Transacao(
+                            conta_id=transacao.conta_id,
+                            tipo=transacao.tipo,
+                            data=data_parcela,
+                            valor=float(transacao.valor),
+                            descricao=transacao.descricao,
+                            estabelecimento_id=transacao.estabelecimento_id,
+                            categoria_id=transacao.categoria_id,
+                            is_previsao=transacao.is_previsao,
+                            conciliado=False,
+                            fatura_periodo=data_parcela.strftime('%Y-%m') if transacao.fatura_periodo else None,
+                            observacoes=transacao.observacoes,
+                            parcela=parcela_nova
+                        ))
+                        criadas += 1
+                    parcelas_msg = (
+                        f'{criadas} parcela(s) futura(s) criada(s).'
+                        + (f' {existentes} já existia(m) e não foram duplicada(s).' if existentes else ''),
+                        'success'
+                    )
+
         db.session.commit()
         if link_msg:
             flash(link_msg[0], link_msg[1])
         else:
             flash('Transação atualizada.', 'success')
+        if parcelas_msg:
+            flash(parcelas_msg[0], parcelas_msg[1])
         return redirect(next_url or url_for('transactions.index'))
         
     contas = Conta.query.all()
