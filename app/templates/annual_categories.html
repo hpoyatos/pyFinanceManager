@@ -38,6 +38,10 @@
         <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(255,255,255,0.1);" onclick="toggleAll(false)">Desligar Todas</button>
         <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(231, 76, 60, 0.2); color: #e74c3c;" onclick="filterByType('despesa')">Apenas Despesas</button>
         <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(46, 204, 113, 0.2); color: #2ecc71;" onclick="filterByType('receita')">Apenas Receitas</button>
+        <label class="badge" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 0.85rem; background: rgba(52, 152, 219, 0.15); border: 1px solid #3498db; color: #3498db; user-select: none;">
+            <input type="checkbox" id="toggle-values" onchange="toggleDataLabels(this.checked)">
+            <span>Mostrar Valores</span>
+        </label>
     </div>
 </div>
 
@@ -63,7 +67,9 @@
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
 <script>
+Chart.register(ChartDataLabels);
 const meses = {{ meses | tojson }};
 const seriesData = {{ series | tojson }};
 
@@ -96,6 +102,23 @@ const annualChart = new Chart(ctx, {
         plugins: {
             legend: {
                 display: false
+            },
+            datalabels: {
+                display: false,
+                align: 'top',
+                anchor: 'end',
+                offset: 4,
+                font: {
+                    size: 11,
+                    weight: 'bold'
+                },
+                color: function(context) {
+                    return context.dataset.borderColor;
+                },
+                formatter: function(value) {
+                    if (!value) return '';
+                    return 'R$ ' + value.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+                }
             },
             tooltip: {
                 callbacks: {
@@ -140,6 +163,10 @@ function filterByType(tipo) {
         const idx = parseInt(cb.dataset.index);
         annualChart.setDatasetVisibility(idx, match);
     });
+    annualChart.update();
+}
+function toggleDataLabels(show) {
+    annualChart.options.plugins.datalabels.display = show;
     annualChart.update();
 }
 </script>
