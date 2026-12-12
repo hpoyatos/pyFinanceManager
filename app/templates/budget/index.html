@@ -92,6 +92,7 @@
                         <th>Valor Orçado</th>
                         <th>Realizado</th>
                         <th>Saldo</th>
+                        <th>Ações</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -99,7 +100,14 @@
                     {% set o = item.orcamento %}
                     <tr>
                         <td>{{ o.categoria.nome }}</td>
-                        <td>{{ o.valor_previsto | currency }}</td>
+                        <td>
+                            <form action="{{ url_for('budget.edit', id=o.id) }}" method="POST" style="display: flex; align-items: center; gap: 6px;">
+                                <input type="number" name="valor_previsto" step="0.01" min="0" value="{{ '%.2f'|format(o.valor_previsto) }}" class="form-control" style="width: 130px;" required>
+                                <button type="submit" class="btn btn-primary" title="Salvar alteração" style="padding: 6px 10px;">
+                                    <i class="fa-solid fa-floppy-disk"></i>
+                                </button>
+                            </form>
+                        </td>
                         <td>{{ item.realizado | currency }}</td>
                         <td>
                             <span class="badge" style="background: {{ 'rgba(46, 204, 113, 0.18)' if item.saldo >= 0 else 'rgba(231, 76, 60, 0.18)' }}; color: {{ '#2ecc71' if item.saldo >= 0 else '#e74c3c' }};">
@@ -107,10 +115,17 @@
                                 {{ ' (positivo)' if item.saldo >= 0 else ' (negativo)' }}
                             </span>
                         </td>
+                        <td>
+                            <form action="{{ url_for('budget.delete', id=o.id) }}" method="POST" onsubmit="return confirm('Excluir este orçamento?');">
+                                <button type="submit" class="btn" title="Excluir orçamento" style="padding: 6px 10px; background: rgba(231, 76, 60, 0.18); color: #e74c3c;">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </form>
+                        </td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="4">Nenhum orçamento definido para este mês.</td>
+                        <td colspan="5">Nenhum orçamento definido para este mês.</td>
                     </tr>
                     {% endfor %}
                 </tbody>

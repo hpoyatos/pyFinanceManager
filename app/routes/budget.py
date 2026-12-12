@@ -110,3 +110,43 @@ def add():
         mes=mes_final
     ))
 
+@bp.route('/<int:id>/edit', methods=['POST'])
+def edit(id):
+    orcamento = db.session.get(Orcamento, id)
+    if not orcamento:
+        flash('Orçamento não encontrado.', 'danger')
+        return redirect(url_for('budget.index'))
+
+    valor_previsto = request.form.get('valor_previsto', type=float)
+    if valor_previsto is None:
+        flash('Informe um valor válido.', 'danger')
+    else:
+        orcamento.valor_previsto = valor_previsto
+        db.session.commit()
+        flash('Orçamento atualizado.', 'success')
+
+    return redirect(url_for(
+        'budget.index',
+        ano=orcamento.ano,
+        mes=orcamento.mes
+    ))
+
+@bp.route('/<int:id>/delete', methods=['POST'])
+def delete(id):
+    orcamento = db.session.get(Orcamento, id)
+    if not orcamento:
+        flash('Orçamento não encontrado.', 'danger')
+        return redirect(url_for('budget.index'))
+
+    ano = orcamento.ano
+    mes = orcamento.mes
+    db.session.delete(orcamento)
+    db.session.commit()
+    flash('Orçamento removido.', 'success')
+
+    return redirect(url_for(
+        'budget.index',
+        ano=ano,
+        mes=mes
+    ))
+

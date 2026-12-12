@@ -38,9 +38,16 @@
         <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(255,255,255,0.1);" onclick="toggleAll(false)">Desligar Todas</button>
         <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(231, 76, 60, 0.2); color: #e74c3c;" onclick="filterByType('despesa')">Apenas Despesas</button>
         <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(46, 204, 113, 0.2); color: #2ecc71;" onclick="filterByType('receita')">Apenas Receitas</button>
+        <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(52, 152, 219, 0.2); color: #3498db;" onclick="toggleBudgets(true)">Ligar Orçamentos</button>
+        <button type="button" class="btn" style="padding: 6px 12px; font-size: 0.85rem; background: rgba(52, 152, 219, 0.08); color: #3498db;" onclick="toggleBudgets(false)">Desligar Orçamentos</button>
+        <button type="button" class="btn btn-primary" style="padding: 6px 12px; font-size: 0.85rem;" onclick="showBudgetComparison()">Orçado x Realizado</button>
         <label class="badge" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 0.85rem; background: rgba(52, 152, 219, 0.15); border: 1px solid #3498db; color: #3498db; user-select: none;">
             <input type="checkbox" id="toggle-values" onchange="toggleDataLabels(this.checked)">
             <span>Mostrar Valores</span>
+        </label>
+        <label class="badge" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 0.85rem; background: rgba(155, 89, 182, 0.15); border: 1px solid #9b59b6; color: #9b59b6; user-select: none;">
+            <input type="checkbox" id="toggle-intervals" onchange="toggleIntervals(this.checked)">
+            <span>Mostrar Intervalos</span>
         </label>
     </div>
 </div>
@@ -49,7 +56,7 @@
     <div style="display: flex; flex-wrap: wrap; gap: 8px;" id="category-toggles">
         {% for s in series %}
         <label class="badge" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: {{ s.cor }}22; border: 1px solid {{ s.cor }}; color: inherit; user-select: none;">
-            <input type="checkbox" class="cat-toggle" data-index="{{ loop.index0 }}" data-tipo="{{ s.tipo }}" checked onchange="toggleDataset({{ loop.index0 }}, this.checked)">
+            <input type="checkbox" class="cat-toggle" data-index="{{ loop.index0 }}" data-tipo="{{ s.tipo }}" data-orcado="{{ 'true' if s.orcado else 'false' }}" data-categoria="{{ s.categoria_id or '' }}" checked onchange="toggleDataset({{ loop.index0 }}, this.checked)">
             <span style="width: 10px; height: 10px; border-radius: 50%; background: {{ s.cor }}; display: inline-block;"></span>
             <span>{{ s.nome }}</span>
             <small style="opacity: 0.7;">({{ 'Orçado' if s.orcado else ('D' if s.tipo == 'despesa' else 'R') }})</small>
@@ -83,8 +90,13 @@ const datasets = seriesData.map(s => ({
     tension: 0.25,
     pointRadius: 4,
     pointHoverRadius: 6,
+    intervalos: s.intervalos,
+    orcado: s.orcado,
+    categoriaId: s.categoria_id,
     fill: false
 }));
+
+let showIntervals = false;
 
 const ctx = document.getElementById('annualChart').getContext('2d');
 const annualChart = new Chart(ctx, {
@@ -125,7 +137,11 @@ const annualChart = new Chart(ctx, {
                 callbacks: {
                     label: function(context) {
                         const val = context.parsed.y || 0;
-                        return context.dataset.label + ': R$ ' + val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        const base = context.dataset.label + ': R$ ' + val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        if (showIntervals && context.dataset.orcado && context.dataset.intervalos && context.dataset.intervalos.length) {
+                            return [base, 'Intervalo: ' + context.dataset.intervalos.join(', ')];
+                        }
+                        return base;
                     }
                 }
             }
@@ -159,15 +175,42 @@ function toggleAll(state) {
 
 function filterByType(tipo) {
     document.querySelectorAll('.cat-toggle').forEach(cb => {
-        const match = cb.dataset.tipo === tipo;
+        const match = cb.dataset.tipo === tipo && !(tipo === 'despesa' && cb.dataset.orcado === 'true');
         cb.checked = match;
         const idx = parseInt(cb.dataset.index);
         annualChart.setDatasetVisibility(idx, match);
     });
     annualChart.update();
 }
+
+function toggleBudgets(state) {
+    document.querySelectorAll('.cat-toggle').forEach(cb => {
+        if (cb.dataset.orcado === 'true') {
+            cb.checked = state;
+            annualChart.setDatasetVisibility(parseInt(cb.dataset.index), state);
+        }
+    });
+    annualChart.update();
+}
+
+function showBudgetComparison() {
+    document.querySelectorAll('.cat-toggle').forEach(cb => {
+        const match = cb.dataset.categoria &&
+            (cb.dataset.orcado === 'true' ||
+             (cb.dataset.tipo === 'despesa' && cb.dataset.orcado === 'false'));
+        cb.checked = match;
+        annualChart.setDatasetVisibility(parseInt(cb.dataset.index), match);
+    });
+    annualChart.update();
+}
+
 function toggleDataLabels(show) {
     annualChart.options.plugins.datalabels.display = show;
+    annualChart.update();
+}
+
+function toggleIntervals(show) {
+    showIntervals = show;
     annualChart.update();
 }
 </script>

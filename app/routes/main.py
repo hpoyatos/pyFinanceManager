@@ -124,14 +124,16 @@ def annual_categories():
 
     series_map = {}
 
-    def add_to_series(key, nome, tipo, cor, month_idx, val, orcado=False):
+    def add_to_series(key, nome, tipo, cor, month_idx, val, orcado=False, categoria_id=None, intervalos=None):
         if key not in series_map:
             series_map[key] = {
                 'nome': nome,
                 'tipo': tipo,
                 'cor': cor,
                 'valores': [0.0] * 12,
-                'orcado': orcado
+                'orcado': orcado,
+                'categoria_id': categoria_id,
+                'intervalos': intervalos or []
             }
         series_map[key]['valores'][month_idx] += val
 
@@ -144,7 +146,15 @@ def annual_categories():
             visited = set()
             while curr and curr.id not in visited:
                 visited.add(curr.id)
-                add_to_series(f"cat_{curr.id}", curr.nome, curr.tipo, curr.cor or '#95a5a6', month_idx, val)
+                add_to_series(
+                    f"cat_{curr.id}",
+                    curr.nome,
+                    curr.tipo,
+                    curr.cor or '#95a5a6',
+                    month_idx,
+                    val,
+                    categoria_id=curr.id
+                )
                 curr = curr.parent
         else:
             key = f"sem_cat_{t.tipo}"
@@ -157,6 +167,41 @@ def annual_categories():
         Categoria.id.in_([o.categoria_id for o in orcamentos if o.categoria_id])
     ).all()}
 
+    todos_orcamentos = Orcamento.query.filter(
+        Orcamento.categoria_id.isnot(None)
+    ).order_by(Orcamento.ano, Orcamento.mes).all()
+    periodos_por_categoria = {}
+    for orcamento in todos_orcamentos:
+        periodos_por_categoria.setdefault(orcamento.categoria_id, []).append(
+            (orcamento.ano, orcamento.mes)
+        )
+
+    intervalos_por_categoria = {}
+    for categoria_id, periodos in periodos_por_categoria.items():
+        periodos = sorted(set(periodos))
+        grupos = []
+        inicio = fim = None
+        for ano_periodo, mes_periodo in periodos:
+            atual = ano_periodo * 12 + mes_periodo - 1
+            if inicio is None:
+                inicio = fim = atual
+            elif atual == fim + 1:
+                fim = atual
+            else:
+                grupos.append((inicio, fim))
+                inicio = fim = atual
+        if inicio is not None:
+            grupos.append((inicio, fim))
+
+        def formatar_ordinal(ordinal):
+            ano_formatado, mes_base = divmod(ordinal, 12)
+            return f"{mes_base + 1:02d}/{ano_formatado}"
+
+        intervalos_por_categoria[categoria_id] = [
+            f"{formatar_ordinal(inicio)} - {formatar_ordinal(fim)}"
+            for inicio, fim in grupos
+        ]
+
     for orcamento in orcamentos:
         categoria = categorias_orcadas.get(orcamento.categoria_id)
         if categoria:
@@ -167,7 +212,9 @@ def annual_categories():
                 categoria.cor or '#95a5a6',
                 orcamento.mes - 1,
                 float(orcamento.valor_previsto),
-                orcado=True
+                orcado=True,
+                categoria_id=categoria.id,
+                intervalos=intervalos_por_categoria.get(categoria.id, [])
             )
 
     series = sorted(series_map.values(), key=lambda s: (s['tipo'], s['nome']))
