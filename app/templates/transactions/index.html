@@ -161,7 +161,7 @@
                 </thead>
                 <tbody>
                     {% for t in transacoes_pagination.items %}
-                    <tr>
+                    <tr id="tx-{{ t.id }}">
                         <td><input type="checkbox" class="tx-checkbox" name="transacao_ids" value="{{ t.id }}" onchange="updateBulkBar()"></td>
                         <td>{{ t.data.strftime('%d/%m/%Y') }}</td>
                         <td>
@@ -185,11 +185,6 @@
                                 <i class="fa-solid fa-calendar-days"></i> {{ t.fatura_periodo }}
                             </span>
                             {% endif %}
-                            {% if t.transferencia_vinculada %}
-                            <a href="{{ url_for('transactions.index', conta_id=t.transferencia_vinculada.conta_id) }}" class="badge" style="background: rgba(155, 89, 182, 0.15); color: #9b59b6; border: 1px solid rgba(155, 89, 182, 0.3); font-size: 0.7rem; display: inline-block; margin-top: 4px; text-decoration: none;" title="Ir para extrato de {{ t.transferencia_vinculada.conta.nome }}">
-                                <i class="fa-solid fa-right-left"></i> {{ t.transferencia_vinculada.conta.nome }}
-                            </a>
-                            {% endif %}
                         </td>
                         <td>
                             {% if t.categoria %}
@@ -202,6 +197,11 @@
                             </span>
                             {% else %}
                             -
+                            {% endif %}
+                            {% if t.transferencia_vinculada %}
+                            <a href="{{ url_for('transactions.index', conta_id=t.transferencia_vinculada.conta_id, _anchor='tx-' ~ t.transferencia_vinculada.id) }}" class="badge" style="background: rgba(155, 89, 182, 0.15); color: #9b59b6; border: 1px solid rgba(155, 89, 182, 0.3); font-size: 0.75rem; display: inline-block; margin-top: 4px; text-decoration: none;" title="Ir para transação vinculada em {{ t.transferencia_vinculada.conta.nome }}">
+                                <i class="fa-solid fa-right-left"></i> {{ t.transferencia_vinculada.conta.nome }}
+                            </a>
                             {% endif %}
                         </td>
                         <td class="{% if t.tipo == 'despesa' or t.tipo == 'transferencia_saida' %}text-danger{% else %}text-success{% endif %}" style="font-weight:bold;">
