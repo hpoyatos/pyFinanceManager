@@ -147,10 +147,47 @@ def conciliar_manual(id):
 @bp.route('/delete/<int:id>')
 def delete(id):
     transacao = Transacao.query.get_or_404(id)
+    next_url = request.args.get('next')
+    if transacao.transferencia_vinculada:
+        transacao.transferencia_vinculada.transferencia_id = None
     db.session.delete(transacao)
     db.session.commit()
     flash('Transação removida.', 'success')
-    return redirect(url_for('transactions.index'))
+    return redirect(next_url or url_for('transactions.index'))
+
+@bp.route('/bulk_action', methods=['POST'])
+def bulk_action():
+    transacao_ids = request.form.getlist('transacao_ids')
+    action = request.form.get('action')
+    next_url = request.form.get('next')
+
+    if not transacao_ids:
+        flash('Nenhuma transação selecionada.', 'warning')
+        return redirect(next_url or url_for('transactions.index'))
+
+    ids = [int(i) for i in transacao_ids if i.isdigit()]
+    transacoes = Transacao.query.filter(Transacao.id.in_(ids)).all()
+
+    if action == 'delete':
+        for t in transacoes:
+            if t.transferencia_vinculada:
+                t.transferencia_vinculada.transferencia_id = None
+            db.session.delete(t)
+        db.session.commit()
+        flash(f'{len(transacoes)} transação(ões) removida(s).', 'success')
+    elif action == 'change_estab_category':
+        categoria_id = request.form.get('categoria_id') or None
+        estab_ids = {t.estabelecimento_id for t in transacoes if t.estabelecimento_id}
+        if not estab_ids:
+            flash('Nenhuma das transações selecionadas possui estabelecimento vinculado.', 'warning')
+        else:
+            estabs = Estabelecimento.query.filter(Estabelecimento.id.in_(estab_ids)).all()
+            for est in estabs:
+                est.categoria_id = int(categoria_id) if categoria_id else None
+            db.session.commit()
+            flash(f'Categoria atualizada para {len(estabs)} estabelecimento(s).', 'success')
+
+    return redirect(next_url or url_for('transactions.index'))
 
 @bp.route('/edit/<int:id>', methods=['GET', 'POST'])
 def edit(id):
