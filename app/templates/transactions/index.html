@@ -152,7 +152,7 @@
                         <th>Data</th>
                         <th>Status</th>
                         <th>Conta</th>
-                        <th>Descrição / Estabelecimento</th>
+                        <th>Estabelecimento / Descrição</th>
                         <th>Categoria</th>
                         <th>Valor</th>
                         <th>Conciliado?</th>
@@ -173,9 +173,13 @@
                         </td>
                         <td>{{ t.conta.nome }}</td>
                         <td>
-                            <div style="font-weight:bold;">{{ t.descricao or (t.estabelecimento.nome if t.estabelecimento else 'S/ Descrição') }}</div>
                             {% if t.estabelecimento %}
-                            <small style="color: #888;">{{ t.estabelecimento.nome }}</small>
+                            <div style="font-weight: 700; font-size: 1rem;">{{ t.estabelecimento.nome }}</div>
+                            {% if t.descricao %}
+                            <div style="color: var(--text-muted, #888); font-size: 0.78rem; margin-top: 2px;">{{ t.descricao }}</div>
+                            {% endif %}
+                            {% else %}
+                            <div style="color: var(--text-muted, #888); font-size: 0.78rem;">{{ t.descricao or 'Sem descrição' }}</div>
                             {% endif %}
                             {% if t.parcela %}
                             <span class="badge" style="background: rgba(255,255,255,0.1); border: 1px solid var(--glass-border); font-size: 0.75rem; vertical-align: middle; margin-left: 5px;">{{ t.parcela }}</span>
