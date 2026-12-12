@@ -70,9 +70,13 @@ class Transacao(db.Model):
 
     # Controle de parcelamento (Ex: 1/5)
     parcela = db.Column(db.String(20), nullable=True)
+
+    # Vínculo entre transferência de saída e entrada
+    transferencia_id = db.Column(db.Integer, db.ForeignKey('transacoes.id', ondelete='SET NULL'), nullable=True)
     
     estabelecimento = db.relationship('Estabelecimento', backref='transacoes', lazy=True)
     categoria = db.relationship('Categoria', backref='transacoes', lazy=True)
+    transferencia_vinculada = db.relationship('Transacao', remote_side=[id], uselist=False, post_update=True)
 
 class TransacaoAnexo(db.Model):
     __tablename__ = 'transacoes_anexos'

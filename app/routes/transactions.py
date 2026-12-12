@@ -92,6 +92,9 @@ def add():
                 observacoes=observacoes
             )
             db.session.add(t_entrada)
+            db.session.flush()
+            t_saida.transferencia_id = t_entrada.id
+            t_entrada.transferencia_id = t_saida.id
         else:
             nova_transacao = Transacao(
                 conta_id=conta_id,
@@ -166,6 +169,38 @@ def edit(id):
         transacao.fatura_periodo = request.form.get('fatura_periodo') or None
         transacao.observacoes = request.form.get('observacoes')
         transacao.parcela = request.form.get('parcela') or None
+
+        # Vínculo de transferência entre contas
+        link_msg = None
+        if transacao.tipo in ['transferencia_saida', 'transferencia_entrada']:
+            conta_destino_id = request.form.get('conta_destino_id')
+            if conta_destino_id:
+                conta_destino_id = int(conta_destino_id)
+                tipo_oposto = 'transferencia_entrada' if transacao.tipo == 'transferencia_saida' else 'transferencia_saida'
+                valor_float = float(transacao.valor)
+                candidatos = Transacao.query.filter(
+                    Transacao.conta_id == conta_destino_id,
+                    Transacao.tipo == tipo_oposto,
+                    Transacao.valor == valor_float,
+                    Transacao.id != transacao.id,
+                    db.or_(Transacao.transferencia_id == None, Transacao.transferencia_id == transacao.id)
+                ).all()
+                alvo = min(candidatos, key=lambda c: abs((c.data - transacao.data).days)) if candidatos else None
+                if alvo:
+                    if transacao.transferencia_vinculada and transacao.transferencia_vinculada.id != alvo.id:
+                        transacao.transferencia_vinculada.transferencia_id = None
+                    transacao.transferencia_id = alvo.id
+                    alvo.transferencia_id = transacao.id
+                    link_msg = ('Transação atualizada e vinculada à transferência correspondente!', 'success')
+                else:
+                    if transacao.transferencia_vinculada and transacao.transferencia_vinculada.conta_id != conta_destino_id:
+                        transacao.transferencia_vinculada.transferencia_id = None
+                        transacao.transferencia_id = None
+                    link_msg = ('Transação atualizada, mas nenhuma transferência correspondente foi encontrada na conta selecionada.', 'warning')
+        else:
+            if transacao.transferencia_vinculada:
+                transacao.transferencia_vinculada.transferencia_id = None
+                transacao.transferencia_id = None
         
         # Salvar novos Anexos
         novos_anexos = request.files.getlist('anexos')
@@ -185,7 +220,10 @@ def edit(id):
                 db.session.add(novo_anexo)
                 
         db.session.commit()
-        flash('Transação atualizada.', 'success')
+        if link_msg:
+            flash(link_msg[0], link_msg[1])
+        else:
+            flash('Transação atualizada.', 'success')
         return redirect(next_url or url_for('transactions.index'))
         
     contas = Conta.query.all()
