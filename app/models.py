@@ -16,7 +16,7 @@ class Conta(db.Model):
     tipo = db.Column(db.String(50), nullable=False)  # banco ou cartao
     descricao = db.Column(db.String(255))
     agencia = db.Column(db.String(50), nullable=True)
-    conta = db.Column(db.String(50), nullable=True)
+    numero_conta = db.Column(db.String(50), nullable=True)
     saldo_inicial = db.Column(db.Float, default=0.0)
     transacoes = db.relationship('Transacao', backref='conta', lazy=True)
 
